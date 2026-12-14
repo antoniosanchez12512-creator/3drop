@@ -1,0 +1,47 @@
+name: Compilar SoundWave
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Preparar el proyecto
+        run: |
+          rm -rf work && mkdir work
+          unzip -q "$(ls -t proyecto*.zip | head -n1)" -d work
+          if [ -f index.html ]; then cp index.html work/SoundWave/app/src/main/assets/index.html; fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Compilar
+        working-directory: work/SoundWave
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Publicar el APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp work/SoundWave/app/build/outputs/apk/debug/app-debug.apk SoundWave.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest SoundWave.apk --target "$GITHUB_SHA" --title "Sound Drop (última versión)" --notes "Descarga SoundWave.apk e instálalo en tu Android."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SoundWave-apk
+          path: SoundWave.apk
